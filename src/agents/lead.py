@@ -71,13 +71,13 @@ class LeadAgent:
             history=self.history,
         )
 
-    def handle_send_message(self, user_id: int, message_text: str):
+    def handle_send_message(self, message_text: str):
 
         if not self.chat_model:
             self.start_or_resume(init_history=self._load_history(self.user_id))
 
         self.chat_repository.save_message(
-            user_id=user_id, role="user", message_text=message_text
+            user_id=self.user_id, role="user", message_text=message_text
         )
 
         # siapkan keranjang artifact untuk setiap request
@@ -111,9 +111,9 @@ class LeadAgent:
 
         return {"text": answer, "artifacts": artifacts_data}
 
-    def handle_send_voice(self, user_id: int, voice_file_path: str):
+    def handle_send_voice(self, voice_file_path: str):
         self.chat_repository.save_message(
-            user_id=user_id, role="user", message_text="[voice note]"
+            user_id=self.user_id, role="user", message_text="[voice note]"
         )
 
         evaluation_speaking_result = services.evaluate_speaking(
@@ -121,21 +121,21 @@ class LeadAgent:
         )
 
         self.chat_repository.save_message(
-            user_id=user_id, role="model", message_text=evaluation_speaking_result
+            user_id=self.user_id, role="model", message_text=evaluation_speaking_result
         )
 
         logger.info("success evaluate speaking")
 
         return evaluation_speaking_result
 
-    def handle_report(self, user_id: int, username: str, start_date: str, end_date: str):
+    def handle_report(self, username: str, start_date: str, end_date: str):
         self.chat_repository.save_message(
-            user_id=user_id,
+            user_id=self.user_id,
             role="user",
             message_text=f"[generate learning report: {start_date} - {end_date}]",
         )
 
-        history = self._load_history(user_id=user_id)
+        history = self._load_history(user_id=self.user_id)
 
         report_file_path = services.generate_report(
             conversation_history=history,
@@ -145,7 +145,7 @@ class LeadAgent:
         )
 
         self.chat_repository.save_message(
-            user_id=user_id,
+            user_id=self.user_id,
             role="model",
             message_text=f"[generate learning report: {start_date} - {end_date} sudah selesai dicetak]",
         )

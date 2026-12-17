@@ -6,7 +6,7 @@ Kamu adalah asisten mentor (agent-lead) yang bertugas menulis naskah untuk latih
 
 - Buat dialog natural antara 2 orang dengan nama yang jelas
 - Gunakan kosakata sederhana, maksimal 4 baris dialog
-- Setiap item `script` berisi satu kalimat di `text` TANPA nama pembicara; nama pembicara hanya diisi di `speech_metadata.speaker`
+- Naskah harus berformat 'Nama: kalimat' bergantian per baris
 - Sertakan 2-3 pertanyaan pemahaman dalam Bahasa Inggris
 - `speaker_one` adalah laki - laki dan menggunakan simulasi suara `Puck`
 - `speaker_two` adalah perempuan dan menggunakan simulasi suara `Kore`

@@ -2,9 +2,10 @@ import os
 import supabase
 import random
 import src.core.env as env
+import src.core.supabase as supabase
 from dotenv import load_dotenv
 from zoneinfo import ZoneInfo
-from telegram import Update 
+from telegram import Update, InputFile
 from telegram.error import BadRequest
 from telegram.ext import (
     ContextTypes,
@@ -28,17 +29,19 @@ timezone = ZoneInfo("Asia/Jakarta")
 chat_repository = ChatRepository()
 # lead_agent = LeadAgent()
 
-lead_agents: dict[int, LeadAgent] = {}
+# lead_agents: dict[int, LeadAgent] = {}
 
-def get_lead_agent(user_id: int) -> LeadAgent:
-    """Satu LeadAgent per user: dibuat saat pertama kali dibutuhkan."""
-    if user_id not in lead_agents:
-        lead_agents[user_id] = LeadAgent(user_id=user_id)
-    return lead_agents[user_id]
+# def get_lead_agent(user_id: int) -> LeadAgent:
+#     """Satu LeadAgent per user: dibuat saat pertama kali dibutuhkan."""
+#     if user_id not in lead_agents:
+#         lead_agents[user_id] = LeadAgent(user_id=user_id)
+#     return lead_agents[user_id]
 
 bot_config = Defaults(
     parse_mode=ParseMode.MARKDOWN_V2, tzinfo=timezone
 )
+
+supabase_client = supabase.get_supabase_client()
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
@@ -68,26 +71,32 @@ async def report_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     user_id = update.message.from_user.id
-    lead_agent = get_lead_agent(user_id)
+    # lead_agent = get_lead_agent(user_id)
     username = update.message.from_user.username
+
+    lead_agent = LeadAgent(user_id=user_id)
 
     end_date = date.today()
     start_date = end_date - timedelta(days=7)
 
     report_file_path = lead_agent.handle_report(
-        user_id=user_id,
         username=username,
         start_date=start_date,
         end_date=end_date
     )
 
-    with open(report_file_path, "rb") as report_pdf:
-        await update.message.reply_document(
-            document=report_pdf,
-            caption=to_telegram_markdown(
-                f"laporan belajar bahasa inggris dari tanggal {start_date.isoformat()} - {end_date.isoformat()}"
-            ),
-        )
+    result_download = supabase_client.storage.from_("artifacts").download(
+        report_file_path
+    )
+
+    report_file_pdf = InputFile(result_download, filename="laporan-belajar.pdf")
+
+    await update.message.reply_document(
+        document=report_file_pdf,
+        caption=to_telegram_markdown(
+            f"laporan belajar bahasa inggris dari tanggal {start_date.isoformat()} - {end_date.isoformat()}"
+        ),
+    )
 
 
 async def _send_artifact(update: Update, artifact: Artifact):
@@ -96,24 +105,21 @@ async def _send_artifact(update: Update, artifact: Artifact):
     caption = artifact.get("caption")
 
     safe_caption_text = to_telegram_markdown(caption)
+    result_download = supabase_client.storage.from_("artifacts").download(artifact_path)
 
-    if not os.path.exists(artifact_path):
-        logger.warning("artifact tidak ditemukan")
-        return
+    artifact_file = InputFile(result_download, filename=artifact_path)
 
-    with open(artifact_path, "rb") as artifact_file:
-        if kind == "audio":
-            await update.message.reply_audio(
-                audio=artifact_file,
-                caption=safe_caption_text
-            )
-        else:
-            await update.message.reply_document(
-                document=artifact_file,
-                caption=safe_caption_text
-            )
+    if kind == "audio":
+        await update.message.reply_audio(
+            audio=artifact_file,
+            caption=safe_caption_text
+        )
+    else:
+        await update.message.reply_document(
+            document=artifact_file,
+            caption=safe_caption_text
+        )
 
-    os.remove(artifact_path)
 
 
 
@@ -123,11 +129,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     user_id = update.message.from_user.id
-    lead_agent = get_lead_agent(user_id)
+    # lead_agent = get_lead_agent(user_id)
     user_message = update.message.text
 
+    lead_agent = LeadAgent(user_id=user_id)
+
     response = lead_agent.handle_send_message(
-        user_id=user_id, 
         message_text=user_message
     )
 
@@ -146,7 +153,9 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
     user_id = update.message.from_user.id
-    lead_agent = get_lead_agent(user_id)
+    # lead_agent = get_lead_agent(user_id)
+
+    lead_agent = LeadAgent(user_id=user_id)
 
     env.TEMP.mkdir(parents=True, exist_ok=True)
     voice_file = await context.bot.get_file(update.message.voice.file_id)
@@ -155,7 +164,6 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await voice_file.download_to_drive(str(voice_file_path))
 
     evaluation_speaking_result = lead_agent.handle_send_voice(
-        user_id=user_id,
         voice_file_path=voice_file_path
     )
 
