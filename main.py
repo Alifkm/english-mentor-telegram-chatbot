@@ -24,18 +24,18 @@ app_bot = (
     Application.builder().token(env.TELEGRAM_BOT_TOKEN).defaults(bot_config).build()
 )
 
-app_bot.add_handler(CommandHandler("start", app.handle_text))
-app_bot.add_handler(CommandHandler("report", app.report_command))
+app_bot.add_handler(CommandHandler("start", app_telegram_bot.start_command))
+app_bot.add_handler(CommandHandler("report", app_telegram_bot.report_command))
 
-app_bot.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, app.handle_text))
-app_bot.add_handler(MessageHandler(filters.VOICE, app.handle_voice))
+app_bot.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, app_telegram_bot.handle_text))
+app_bot.add_handler(MessageHandler(filters.VOICE, app_telegram_bot.handle_voice))
 
 target_time = time(hour=0, minute=0, second=0, tzinfo=timezone)
 app_bot.job_queue.run_daily(
     callback=app_telegram_bot.task_reminder, time=target_time, name="task_reminder"
 )
 
-app_bot.error_handlers(app_telegram_bot.error_handler)
+app_bot.add_error_handler(app_telegram_bot.error_handler)
 
 chat_repository = ChatRepository()
 supabase_client = supabase.get_supabase_client()
